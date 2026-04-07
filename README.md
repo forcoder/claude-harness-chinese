@@ -45,6 +45,33 @@ Claude Code를 위한 하네스 엔지니어링 설정입니다.
 
 ---
 
+## v2.0 주요 변경사항
+
+### CLAUDE.md 슬림화 + rules 분리
+
+**이전 (v1):** CLAUDE.md 205줄에 모든 규칙을 flat하게 작성 → 길수록 무시될 확률 증가
+
+**이후 (v2):** CLAUDE.md 68줄 핵심만 + `rules/` 4개 파일로 분리
+
+- Anthropic 공식 권장: CLAUDE.md는 **200줄 이내**, `IMPORTANT`/`YOU MUST` 강조 표현 사용
+- 상세 규칙은 `@~/.claude/rules/파일.md`로 import하여 관리
+
+### Hooks로 규칙 강제 실행
+
+**이전:** CLAUDE.md의 모든 규칙이 "부탁" 수준 (80% 준수율)
+
+**이후:** 반드시 실행되어야 하는 규칙을 hooks로 100% 강제
+
+| Hook | 이벤트 | 역할 |
+|------|--------|------|
+| `session-init.sh` | SessionStart | 세션 시작 프로토콜 강제 주입 |
+| `stop-verify.sh` | Stop | 코드 변경 시 테스트 통과 전 종료 차단 |
+| `post-edit-lint.sh` | PostToolUse | Write/Edit 후 자동 린트 실행 |
+
+> Anthropic 공식 원칙: "CLAUDE.md는 어드바이저리, hooks는 결정론적. 반드시 실행되어야 하는 것은 hooks로."
+
+---
+
 ## 에이전트 구성
 
 | 에이전트 | 역할 | 도구 | 특징 |
@@ -98,7 +125,7 @@ Claude Code를 위한 하네스 엔지니어링 설정입니다.
 
 ### 5. 세션 시작 프로토콜
 
-매 세션 시작 시 자동 실행:
+매 세션 시작 시 `SessionStart` hook이 강제 주입:
 
 ```
 환경 확인 → git 히스토리 → 메모리 로드 → 진행 상태 파악 → 기준선 테스트
@@ -110,16 +137,36 @@ Claude Code를 위한 하네스 엔지니어링 설정입니다.
 
 ```
 claude-harness/
-├── CLAUDE.md          # 전역 하네스 설정 (세션 프로토콜, Reflexion, 백프레셔, TDD)
-├── settings.json      # hooks (자동 피드백 루프) + permissions
+├── CLAUDE.md              # 전역 하네스 핵심 원칙 (~68줄)
+├── settings.json          # hooks (강제 실행) + permissions
 ├── agents/
-│   ├── auto-dev.md    # 풀스택 개발 에이전트 (Reflexion 내장)
-│   ├── code-reviewer.md  # 읽기 전용 코드 리뷰 에이전트
-│   ├── evaluator.md   # Reflexion 평가 에이전트
-│   ├── installer.md   # 환경 설정/패키지 설치 에이전트
-│   └── researcher.md  # 기술 조사/분석 에이전트
+│   ├── auto-dev.md        # 풀스택 개발 에이전트 (Reflexion 내장)
+│   ├── code-reviewer.md   # 읽기 전용 코드 리뷰 에이전트
+│   ├── evaluator.md       # Reflexion 평가 에이전트
+│   ├── installer.md       # 환경 설정/패키지 설치 에이전트
+│   └── researcher.md      # 기술 조사/분석 에이전트
+├── rules/
+│   ├── tdd-process.md     # TDD 4단계 상세 규칙
+│   ├── commit-rules.md    # 커밋 메시지 규칙
+│   ├── agent-orchestration.md  # 병렬 작업/다중 경로 규칙
+│   └── code-quality.md    # 코드 품질/패키지/MCP 규칙
+├── hooks/
+│   ├── session-init.sh    # 세션 시작 프로토콜 강제
+│   ├── stop-verify.sh     # 테스트 통과 전 종료 차단
+│   └── post-edit-lint.sh  # 파일 수정 후 자동 린트
 └── README.md
 ```
+
+### CLAUDE.md vs rules vs hooks 결정 기준
+
+| 조건 | 사용할 것 |
+|------|----------|
+| 매번 예외 없이 실행되어야 함 | **hooks/** |
+| 모든 세션에 적용되는 핵심 원칙 | **CLAUDE.md** |
+| 주제별 상세 규칙 | **rules/** |
+| 격리된 특화 작업 | **agents/** |
+
+---
 
 ## 설치
 
@@ -129,19 +176,18 @@ claude-harness/
 # 클론
 git clone https://github.com/susia101/claude-harness.git
 
-# 심볼릭 링크 또는 복사
+# 복사
 cp claude-harness/CLAUDE.md ~/.claude/CLAUDE.md
 cp claude-harness/settings.json ~/.claude/settings.json
-cp claude-harness/agents/*.md ~/.claude/agents/
+cp -r claude-harness/agents/ ~/.claude/agents/
+cp -r claude-harness/rules/ ~/.claude/rules/
+cp -r claude-harness/hooks/ ~/.claude/hooks/
+
+# hooks 실행 권한 부여
+chmod +x ~/.claude/hooks/*.sh
 ```
 
-또는 직접 `~/.claude/` 에서 관리:
-
-```bash
-cd ~/.claude
-git init
-git remote add origin https://github.com/susia101/claude-harness.git
-```
+> **주의:** `settings.json`에 프로젝트별 설정(MCP 서버, 플러그인 등)이 있다면 병합하세요. 덮어쓰면 기존 설정이 사라집니다.
 
 ---
 
@@ -151,7 +197,8 @@ git remote add origin https://github.com/susia101/claude-harness.git
 
 | 구성 요소 | 토큰 |
 |----------|------|
-| CLAUDE.md | ~3,200 |
+| CLAUDE.md (핵심) | ~1,200 |
+| rules/ (4개 파일) | ~2,000 |
 | auto-dev | ~2,000 |
 | evaluator | ~1,100 |
 | code-reviewer | ~630 |
@@ -159,7 +206,7 @@ git remote add origin https://github.com/susia101/claude-harness.git
 | researcher | ~680 |
 | **총합** | **~8,360** |
 
-Claude Code 1M 컨텍스트의 **0.8%** 만 사용합니다. Reflexion에 의한 재시도 감소와 백프레셔에 의한 불필요 출력 제거로 실행 시 토큰은 오히려 절약됩니다.
+Claude Code 1M 컨텍스트의 **0.8%** 만 사용합니다. v2에서 CLAUDE.md를 슬림화했지만, rules 파일이 @import로 로드되므로 총 토큰은 동일합니다. Reflexion에 의한 재시도 감소와 백프레셔에 의한 불필요 출력 제거로 실행 시 토큰은 오히려 절약됩니다.
 
 ---
 
@@ -167,6 +214,10 @@ Claude Code 1M 컨텍스트의 **0.8%** 만 사용합니다. Reflexion에 의한
 
 - [Effective Harnesses for Long-Running Agents — Anthropic](https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents)
 - [Harness Engineering — OpenAI](https://openai.com/index/harness-engineering/)
+- [Claude Code Hooks Reference](https://code.claude.com/docs/en/hooks)
+- [Claude Code Memory & CLAUDE.md](https://code.claude.com/docs/en/memory)
+- [Claude Code Best Practices](https://code.claude.com/docs/en/best-practices)
+- [Claude Code Custom Subagents](https://code.claude.com/docs/en/sub-agents)
 - [Building AI Coding Agents for the Terminal (arxiv)](https://arxiv.org/html/2603.05344v1)
 - [Reflexion: Language Agents with Verbal Reinforcement Learning (arxiv)](https://arxiv.org/abs/2303.11366)
 - [DeepSeek-R1: Incentivizing Reasoning via RL (arxiv)](https://arxiv.org/abs/2501.12948)

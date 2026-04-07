@@ -1,10 +1,53 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "extraKnownMarketplaces": {
+    "claude-plugins-official": {
+      "source": {
+        "source": "github",
+        "repo": "anthropics/claude-plugins-official"
+      }
+    }
+  },
+  "enabledPlugins": {},
   "env": {
     "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS": "0"
   },
   "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/session-init.sh",
+            "timeout": 5000
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/stop-verify.sh",
+            "timeout": 30000
+          }
+        ]
+      }
+    ],
     "PostToolUse": [
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/post-edit-lint.sh",
+            "timeout": 10000
+          }
+        ]
+      },
       {
         "matcher": "Bash",
         "hooks": [
@@ -70,7 +113,9 @@
       "Bash(eslint *)",
       "Bash(prettier *)",
       "Bash(tsc *)",
-      "Bash(claude mcp *)"
+      "Bash(claude mcp *)",
+      "mcp__ga4-analytics__*",
+      "mcp__notion__*"
     ],
     "deny": [
       "Bash(rm -rf /)",
