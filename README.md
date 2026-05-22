@@ -1,216 +1,216 @@
 # claude-harness
 
-Claude Code를 위한 하네스 엔지니어링 설정입니다.
+Claude Code 的 Harness（哈内斯）工程配置。
 
-프롬프트 엔지니어링을 넘어, AI 에이전트의 **전체 운영 환경**(도구, 피드백 루프, 수명주기, 안전 게이트, 오케스트레이션)을 설계합니다.
+超越提示工程，设计 AI Agent 的**整体运行环境**（工具、反馈循环、生命周期、安全门控、委托编排）。
 
 ---
 
-## 왜 하네스 엔지니어링인가?
+## 为什么要做 Harness（哈内斯）工程？
 
-| 단계 | 시기 | 초점 |
+| 阶段 | 时期 | 重点 |
 |------|------|------|
-| 프롬프트 엔지니어링 | 2022-2024 | 단일 입력 최적화 |
-| 컨텍스트 엔지니어링 | 2025 | 동적 컨텍스트 구성 |
-| **하네스 엔지니어링** | **2026~** | **시스템 전체 운영 설계** |
+| 提示工程 | 2022-2024 | 单次输入优化 |
+| 上下文工程 | 2025 | 动态上下文构建 |
+| **Harness 工程** | **2026~** | **系统整体运行设计** |
 
-모델 성능이 상향 평준화되면서, 차별화는 모델이 아니라 **모델을 둘러싼 시스템**에서 나옵니다.
+随着模型性能趋于同质化，差异化不在模型本身，而在**围绕模型构建的系统**。
 
 ---
 
-## 아키텍처
+## 架构
 
 ```
 ┌─────────────────────────────────────────────────┐
 │                 Main Agent (Opus)                │
-│          계획 · 판단 · 위임 · 조율               │
+│              计划 · 判断 · 委托 · 协调            │
 │                                                  │
 │  ┌─────────┐ ┌──────────┐ ┌──────────┐          │
-│  │Reflexion│ │ 백프레셔  │ │ 다중경로  │          │
-│  │  Loop   │ │  원칙    │ │  탐색    │          │
-│  └────┬────┘ └─────┬────┘ └────┬─────┘          │
-│       │            │           │                 │
-│  ┌────▼────────────▼───────────▼─────┐           │
-│  │       서브에이전트 오케스트레이션     │           │
+│  │自省     │ │ 背压     │ │ 多路径   │          │
+│  │ 循环    │ │ 原则     │ │ 探索     │          │
+│  └────┬────┘ └────┬─────┘ └────┬─────┘          │
+│       │           │            │                 │
+│  ┌────▼────────────▼────────────▼─────┐           │
+│  │         子代理委托编排               │           │
 │  └────┬────┬────┬────┬────┬──────────┘           │
 └───────┼────┼────┼────┼────┼──────────────────────┘
         │    │    │    │    │
    ┌────▼┐┌─▼──┐┌▼───┐┌▼──┐┌▼────────┐
    │auto ││code││inst││res││evaluator│
-   │-dev ││-rev││all ││ear││(반성    │
-   │     ││iew ││er  ││ch ││ 평가자) │
+   │-dev ││-rev││all ││ear││(自省    │
+   │     ││iew ││er  ││ch ││ 评估者) │
    └─────┘└────┘└────┘└───┘└─────────┘
    Sonnet  Sonnet Sonnet Sonnet Sonnet
 ```
 
 ---
 
-## v2.0 주요 변경사항
+## v2.0 主要变更
 
-### CLAUDE.md 슬림화 + rules 분리
+### CLAUDE.md 精简 + rules 分离
 
-**이전 (v1):** CLAUDE.md 205줄에 모든 규칙을 flat하게 작성 → 길수록 무시될 확률 증가
+**之前 (v1)：** CLAUDE.md 205 行扁平化写入所有规则 → 越长被忽略概率越高
 
-**이후 (v2):** CLAUDE.md 68줄 핵심만 + `rules/` 4개 파일로 분리
+**之后 (v2)：** CLAUDE.md 仅保留 68 行核心 + 分离至 `rules/` 4 个文件
 
-- Anthropic 공식 권장: CLAUDE.md는 **200줄 이내**, `IMPORTANT`/`YOU MUST` 강조 표현 사용
-- 상세 규칙은 `@~/.claude/rules/파일.md`로 import하여 관리
+- Anthropic 官方建议：CLAUDE.md **200 行以内**，使用 `IMPORTANT`/`YOU MUST` 强调
+- 详细规则通过 `@~/.claude/rules/文件.md` import 管理
 
-### Hooks로 규칙 강제 실행
+### 通过 Hooks 强制执行规则
 
-**이전:** CLAUDE.md의 모든 규칙이 "부탁" 수준 (80% 준수율)
+**之前：** CLAUDE.md 所有规则都是"请求"级别（80% 遵守率）
 
-**이후:** 반드시 실행되어야 하는 규칙을 hooks로 100% 강제
+**之后：** 必须执行的规则通过 hooks 100% 强制
 
-| Hook | 이벤트 | 역할 |
-|------|--------|------|
-| `session-init.sh` | SessionStart | 세션 시작 프로토콜 강제 주입 |
-| `stop-verify.sh` | Stop | 코드 변경 시 테스트 통과 전 종료 차단 |
-| `post-edit-lint.sh` | PostToolUse | Write/Edit 후 자동 린트 실행 |
+| Hook | 事件 | 作用 |
+|------|------|------|
+| `session-init.sh` | SessionStart | 强制注入会话启动协议 |
+| `stop-verify.sh` | Stop | 阻止测试通过前退出 |
+| `post-edit-lint.sh` | PostToolUse | Write/Edit 后自动运行 lint |
 
-> Anthropic 공식 원칙: "CLAUDE.md는 어드바이저리, hooks는 결정론적. 반드시 실행되어야 하는 것은 hooks로."
+> Anthropic 官方原则："CLAUDE.md 是顾问性质，hooks 是确定性。必须执行的使用 hooks。"
 
 ---
 
-## 에이전트 구성
+## Agent 配置
 
-| 에이전트 | 역할 | 도구 | 특징 |
+| Agent | 角色 | 工具 | 特点 |
 |---------|------|------|------|
-| **auto-dev** | 코드 구현, 리팩토링, 버그 수정 | Read, Write, Edit, Bash, Glob, Grep | TDD + Reflexion 내장, 최대 50턴 |
-| **code-reviewer** | 코드 리뷰, 보안/품질 점검 | Read, Glob, Grep (읽기 전용) | 코드 수정 권한 없음 |
-| **installer** | 패키지 설치, MCP 등록, 환경 설정 | Read, Write, Bash, Glob, Grep | 설치 후 자동 검증 |
-| **researcher** | 기술 조사, 아키텍처 분석 | Read, Glob, Grep, WebSearch, WebFetch | 외부 조사 가능 |
-| **evaluator** | 에이전트 출력 평가, 반성 피드백 | Read, Glob, Grep (읽기 전용) | Reflexion 평가자 |
+| **auto-dev** | 代码实现、重构、bug 修复 | Read, Write, Edit, Bash, Glob, Grep | 内置 TDD + 自省，最多 50 轮 |
+| **code-reviewer** | 代码 review、安全/质量检查 | Read, Glob, Grep（只读） | 无代码修改权限 |
+| **installer** | 包安装、MCP 注册、环境设置 | Read, Write, Bash, Glob, Grep | 安装后自动验证 |
+| **researcher** | 技术调研、架构分析 | Read, Glob, Grep, WebSearch, WebFetch | 可进行外部调研 |
+| **evaluator** | Agent 输出评估、自省反馈 | Read, Glob, Grep（只读） | 自省评估者 |
 
 ---
 
-## 핵심 메커니즘
+## 核心机制
 
-### 1. Reflexion 패턴 (자기개선 루프)
+### 1. 自省模式（Verbal Reinforcement Learning）
 
-프롬프트 기반으로 강화학습과 유사한 자기개선을 달성합니다.
+通过提示基础实现类似强化学习的自我改进。
 
 ```
-[행동 수행] → [결과 평가] → [실패 시 반성] → [메모리 저장] → [다음 시도에 반영]
+[执行行为] → [评估结果] → [失败时反思] → [保存记忆] → [下次尝试时应用]
      ↑__________________________________________________|
 ```
 
-- 실패 시: 근본 원인 분석 → `reflexion-log.md`에 기록 → 전략 변경 후 재시도
-- 성공 시: 비자명한 패턴이면 feedback 메모리에 기록
-- evaluator 에이전트가 다차원 평가(정확성/테스트/코드/부작용/효율성) 수행
+- 失败时：分析根本原因 → 记录到 `reflexion-log.md` → 改变策略后重试
+- 成功时：如果模式不显而易见，记录到 feedback 记忆
+- evaluator agent 执行多维评估（准确性/测试/代码/副作用/效率）
 
-### 2. 백프레셔 원칙
+### 2. 背压原则
 
-> "성공은 침묵, 실패만 상세"
+> "成功保持沉默，失败才详细"
 
-- 성공 시: 변경 파일 목록 + 한 줄 요약 (최대 5줄)
-- 실패 시: 에러 내용 + 반성 분석 + 다음 전략을 상세히 반환
-- 서브에이전트 = 컨텍스트 방화벽: 독립 컨텍스트에서 처리, 압축 요약만 반환
+- 成功时：变更文件列表 + 一行摘要（最多 5 行）
+- 失败时：详细返回错误内容 + 反思分析 + 下一步策略
+- 子代理 = 上下文防火墙：在独立上下文中处理，仅返回压缩摘要
 
-### 3. 다중 경로 탐색
+### 3. 多路径探索
 
-복잡한 문제에서 단일 경로 대신 복수 접근법을 시도합니다.
+在复杂问题上尝试多种方法而非单一路径。
 
-- **트리거**: 2회 연속 같은 유형 실패 / 아키텍처 결정 필요
-- **방법**: worktree 격리 환경에서 2-3개 접근법 병렬 실행
-- **선택**: evaluator 평가 → 최적 경로 채택, 나머지 폐기
+- **触发条件**：同一类型连续失败 2 次 / 需要架构决策
+- **方法**：在 worktree 隔离环境中并行执行 2-3 种方法
+- **选择**：evaluator 评估 → 采纳最优路径，其余丢弃
 
-### 4. TDD 필수 프로세스
+### 4. TDD 必需流程
 
-모든 코드 변경은 반드시 이 순서를 따릅니다:
-
-```
-실패 테스트 작성 → 실패 확인 → 실패 테스트 커밋 → 코드 구현 → 테스트 통과 → 구현 커밋
-```
-
-### 5. 세션 시작 프로토콜
-
-매 세션 시작 시 `SessionStart` hook이 강제 주입:
+所有代码变更必须遵循此顺序：
 
 ```
-환경 확인 → git 히스토리 → 메모리 로드 → 진행 상태 파악 → 기준선 테스트
+编写失败测试 → 确认失败 → 提交失败测试 → 实现代码 → 测试通过 → 提交实现
+```
+
+### 5. 会话启动协议
+
+每次会话开始时 `SessionStart` hook 强制注入：
+
+```
+环境确认 → git 历史 → 加载记忆 → 了解进展状态 → 基准测试
 ```
 
 ---
 
-## 파일 구조
+## 文件结构
 
 ```
 claude-harness/
-├── CLAUDE.md              # 전역 하네스 핵심 원칙 (~68줄)
-├── settings.json          # hooks (강제 실행) + permissions
+├── CLAUDE.md              # 全局 Harness 核心原则（约 68 行）
+├── settings.json          # hooks（强制执行）+ permissions
 ├── agents/
-│   ├── auto-dev.md        # 풀스택 개발 에이전트 (Reflexion 내장)
-│   ├── code-reviewer.md   # 읽기 전용 코드 리뷰 에이전트
-│   ├── evaluator.md       # Reflexion 평가 에이전트
-│   ├── installer.md       # 환경 설정/패키지 설치 에이전트
-│   └── researcher.md      # 기술 조사/분석 에이전트
+│   ├── auto-dev.md        # 全栈开发 Agent（内置自省）
+│   ├── code-reviewer.md   # 只读代码 review Agent
+│   ├── evaluator.md       # 自省评估 Agent
+│   ├── installer.md       # 环境设置/包安装 Agent
+│   └── researcher.md      # 技术调研/分析 Agent
 ├── rules/
-│   ├── tdd-process.md     # TDD 4단계 상세 규칙
-│   ├── commit-rules.md    # 커밋 메시지 규칙
-│   ├── agent-orchestration.md  # 병렬 작업/다중 경로 규칙
-│   └── code-quality.md    # 코드 품질/패키지/MCP 규칙
+│   ├── tdd-process.md     # TDD 四阶段详细规则
+│   ├── commit-rules.md    # 提交消息规则
+│   ├── agent-orchestration.md  # 并行工作/多路径规则
+│   └── code-quality.md    # 代码质量/包/MCP 规则
 ├── hooks/
-│   ├── session-init.sh    # 세션 시작 프로토콜 강제
-│   ├── stop-verify.sh     # 테스트 통과 전 종료 차단
-│   └── post-edit-lint.sh  # 파일 수정 후 자동 린트
+│   ├── session-init.sh    # 强制会话启动协议
+│   ├── stop-verify.sh     # 阻止测试通过前退出
+│   └── post-edit-lint.sh  # 文件修改后自动 lint
 └── README.md
 ```
 
-### CLAUDE.md vs rules vs hooks 결정 기준
+### CLAUDE.md vs rules vs hooks 决策标准
 
-| 조건 | 사용할 것 |
-|------|----------|
-| 매번 예외 없이 실행되어야 함 | **hooks/** |
-| 모든 세션에 적용되는 핵심 원칙 | **CLAUDE.md** |
-| 주제별 상세 규칙 | **rules/** |
-| 격리된 특화 작업 | **agents/** |
+| 条件 | 使用 |
+|------|------|
+| 每次无例外必须执行 | **hooks/** |
+| 所有会话适用的核心原则 | **CLAUDE.md** |
+| 按主题的详细规则 | **rules/** |
+| 隔离的专门工作 | **agents/** |
 
 ---
 
-## 설치
+## 安装
 
-`~/.claude/` 디렉토리에 파일을 배치합니다:
+将文件放置在 `~/.claude/` 目录：
 
 ```bash
-# 클론
+# 克隆
 git clone https://github.com/susia101/claude-harness.git
 
-# 복사
+# 复制
 cp claude-harness/CLAUDE.md ~/.claude/CLAUDE.md
 cp claude-harness/settings.json ~/.claude/settings.json
 cp -r claude-harness/agents/ ~/.claude/agents/
 cp -r claude-harness/rules/ ~/.claude/rules/
 cp -r claude-harness/hooks/ ~/.claude/hooks/
 
-# hooks 실행 권한 부여
+# 赋予 hooks 执行权限
 chmod +x ~/.claude/hooks/*.sh
 ```
 
-> **주의:** `settings.json`에 프로젝트별 설정(MCP 서버, 플러그인 등)이 있다면 병합하세요. 덮어쓰면 기존 설정이 사라집니다.
+> **注意：** 如果 `settings.json` 中有项目特定配置（MCP 服务器、插件等），请合并。覆盖会导致现有配置丢失。
 
 ---
 
-## 토큰 사용량
+## Token 使用量
 
-전체 하네스 설정의 정적 토큰 비용:
+完整 Harness 配置的静态 Token 成本：
 
-| 구성 요소 | 토큰 |
+| 组成部分 | Token |
 |----------|------|
-| CLAUDE.md (핵심) | ~1,200 |
-| rules/ (4개 파일) | ~2,000 |
+| CLAUDE.md（核心） | ~1,200 |
+| rules/（4 个文件） | ~2,000 |
 | auto-dev | ~2,000 |
 | evaluator | ~1,100 |
 | code-reviewer | ~630 |
 | installer | ~750 |
 | researcher | ~680 |
-| **총합** | **~8,360** |
+| **总计** | **~8,360** |
 
-Claude Code 1M 컨텍스트의 **0.8%** 만 사용합니다. v2에서 CLAUDE.md를 슬림화했지만, rules 파일이 @import로 로드되므로 총 토큰은 동일합니다. Reflexion에 의한 재시도 감소와 백프레셔에 의한 불필요 출력 제거로 실행 시 토큰은 오히려 절약됩니다.
+仅占用 Claude Code 1M 上下文的 **0.8%**。v2 中精简了 CLAUDE.md，但 rules 文件通过 @import 加载，总 Token 不变。自省机制减少重试次数，背压原则减少不必要的输出，实际运行时 Token 反而节省。
 
 ---
 
-## 참고 자료
+## 参考资料
 
 - [Effective Harnesses for Long-Running Agents — Anthropic](https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents)
 - [Harness Engineering — OpenAI](https://openai.com/index/harness-engineering/)
@@ -224,6 +224,6 @@ Claude Code 1M 컨텍스트의 **0.8%** 만 사용합니다. v2에서 CLAUDE.md�
 
 ---
 
-## 라이선스
+## 许可证
 
 MIT

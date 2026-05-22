@@ -1,30 +1,30 @@
-# 커밋 메시지 규칙
+# 提交消息规则
 
-핵심: **변경된 줄이 사용자 요청에 어떻게 연결되는지** 메시지에 분명하게 드러나야 한다.
-형식은 자연스럽게 — 사용자 실 git log 패턴을 인정한다.
+核心: **变更的行如何连接到用户请求**，必须在消息中明确体现。
+格式自然就好 — 认可用户实际的 git log 模式。
 
-## 일반 패턴
+## 一般模式
 
-| 유형 | 형식 | 예시 |
+| 类型 | 格式 | 示例 |
 |---|---|---|
-| 버그 수정 | `[auto-fix] 영역 - 수정 내용` | `[auto-fix] 갤러리 미리보기 - 좋아요 카운트 정확성 수정` |
-| 문서/HANDOFF 갱신 | `[docs] 갱신 내용` | `[docs] HANDOFF - 5/02 통합 런치 컨텍스트로 갱신` |
-| 하네스 변경 | `[harness] 변경 요지` | `[harness] v2.1 — 위임 정책 정정` |
-| 기능 추가 | `[feat] 영역 - 기능 요약` | `[feat] 갤러리 - 댓글 좋아요 추가` |
-| 리팩토링 | `[refactor] 영역 - 변경 요지` | `[refactor] 캐릭터 시스템 - 모듈 분리` |
-| 테스트 | `[test] 기능명 - 테스트 내용` | `[test] 투표 시스템 - 동점 처리 실패 테스트 추가` |
-| 환경/도구 | `[chore]` 또는 `[installer]` | `[installer] vitest + @testing-library 환경 구성` |
+| Bug 修复 | `[auto-fix] 领域 - 修复内容` | `[auto-fix] 画廊预览 - 修复点赞计数准确性` |
+| 文档/HANDOFF 更新 | `[docs] 更新内容` | `[docs] HANDOFF - 更新为 5/02 集成发布上下文` |
+| Harness 变更 | `[harness] 变更要点` | `[harness] v2.1 — 修正委托策略` |
+| 新功能 | `[feat] 领域 - 功能摘要` | `[feat] 画廊 - 添加评论点赞` |
+| 重构 | `[refactor] 领域 - 变更要点` | `[refactor] 角色系统 - 模块拆分` |
+| 测试 | `[test] 功能名 - 测试内容` | `[test] 投票系统 - 添加平局处理失败测试` |
+| 环境/工具 | `[chore]` 或 `[installer]` | `[installer] 配置 vitest + @testing-library 环境` |
 
-## 규칙
+## 规则
 
-- 영역·기능명은 한국어 또는 영문 어느 쪽이든 일관되게
-- 상세 본문은 **필요한 경우만**, 짧게 (왜·어떻게·결과)
-- Co-Authored-By 라인 첨부 (Claude 사용 시)
-- 서브에이전트가 수행한 작업은 에이전트 이름 사용 (예: `[auto-dev]`)
-- TDD를 적용한 경우만 `[test]` 커밋과 구현 커밋을 쌍으로 분리. **TDD가 가치 없는 작업엔 쌍 분리 강제하지 않음**
+- 领域/功能名中文或英文均可，保持一致即可
+- 详细正文**仅在必要时**简短撰写 (原因/方式/结果)
+- 附加 Co-Authored-By 行 (使用 Claude 时)
+- 子代理执行的工作使用代理名称 (如 `[auto-dev]`)
+- 仅对应用 TDD 的情况才将 `[test]` 提交与实现提交配对分离。**对 TDD 无价值的任务不强制配对分离**
 
-## 푸시 정책
+## 推送策略
 
-- 푸시는 **항상 사용자 승인 후** 실행 (`feedback_work_style.md`)
-- `git push --force`는 사용자 명시 요청 시에만, **main 브랜치에는 절대 금지**
-- 푸시 전 `npm run build` 통과 확인 (TS 프로젝트, `feedback_build_verification.md`)
+- 推送**始终在用户批准后**执行 (见 `feedback_work_style.md`)
+- `git push --force` 仅在用户明确要求时使用，**绝对禁止对 main 分支使用**
+- 推送前确认 `npm run build` 通过 (TS 项目，见 `feedback_build_verification.md`)
