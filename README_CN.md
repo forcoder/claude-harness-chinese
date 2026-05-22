@@ -1,18 +1,20 @@
-# claude-harness（Claude Code 适配套件）
+# claude-harness
 
-超越提示词工程，为 AI 代理设计**完整运行系统**（工具链、反馈循环、生命周期、安全门、编排）。
+Claude Code 的 Harness（哈内斯）工程配置。
+
+超越提示工程，设计 AI Agent 的**整体运行环境**（工具、反馈循环、生命周期、安全门控、委托编排）。
 
 ---
 
-## 为什么需要适配工程？
+## 为什么要做 Harness（哈内斯）工程？
 
-| 阶段 | 时期 | 关注点 |
+| 阶段 | 时期 | 重点 |
 |------|------|------|
-| 提示词工程 | 2022-2024 | 单一输入优化 |
+| 提示工程 | 2022-2024 | 单次输入优化 |
 | 上下文工程 | 2025 | 动态上下文构建 |
-| **适配工程** | **2026~** | **全系统运行设计** |
+| **Harness 工程** | **2026~** | **系统整体运行设计** |
 
-当模型性能趋于同质化，差异化来自**模型周围的系统**。
+随着模型性能趋于同质化，差异化不在模型本身，而在**围绕模型构建的系统**。
 
 ---
 
@@ -20,22 +22,22 @@
 
 ```
 ┌─────────────────────────────────────────────────┐
-│                 主代理（Opus）                    │
-│          规划 · 判断 · 委派 · 协调               │
+│                 Main Agent (Opus)                │
+│              计划 · 判断 · 委托 · 协调            │
 │                                                  │
 │  ┌─────────┐ ┌──────────┐ ┌──────────┐          │
-│  │Reflexion│ │ 背压      │ │ 多路径    │          │
-│  │  Loop   │ │  原则     │ │  探索     │          │
-│  └────┬────┘ └─────┬────┘ └────┬─────┘          │
-│       │            │           │                 │
-│  ┌────▼────────────▼───────────▼─────┐           │
-│  │       子代理编排层                  │           │
+│  │自省     │ │ 背压     │ │ 多路径   │          │
+│  │ 循环    │ │ 原则     │ │ 探索     │          │
+│  └────┬────┘ └────┬─────┘ └────┬─────┘          │
+│       │           │            │                 │
+│  ┌────▼────────────▼────────────▼─────┐           │
+│  │         子代理委托编排               │           │
 │  └────┬────┬────┬────┬────┬──────────┘           │
 └───────┼────┼────┼────┼────┼──────────────────────┘
         │    │    │    │    │
    ┌────▼┐┌─▼──┐┌▼───┐┌▼──┐┌▼────────┐
    │auto ││code││inst││res││evaluator│
-   │-dev ││-rev││all ││ear││(反思    │
+   │-dev ││-rev││all ││ear││(自省    │
    │     ││iew ││er  ││ch ││ 评估者) │
    └─────┘└────┘└────┘└───┘└─────────┘
    Sonnet  Sonnet Sonnet Sonnet Sonnet
@@ -47,86 +49,86 @@
 
 ### CLAUDE.md 精简 + rules 分离
 
-**之前（v1）：** CLAUDE.md 205行扁平化写入所有规则 → 越长越容易被忽略
+**之前 (v1)：** CLAUDE.md 205 行扁平化写入所有规则 → 越长被忽略概率越高
 
-**之后（v2）：** CLAUDE.md 68行核心内容 + `rules/` 4个文件分离
+**之后 (v2)：** CLAUDE.md 仅保留 68 行核心 + 分离至 `rules/` 4 个文件
 
-- Anthropic 官方推荐：CLAUDE.md 应**200行以内**，使用`IMPORTANT`/`YOU MUST`强调表达
-- 详细规则通过`@~/.claude/rules/文件.md`引入管理
+- Anthropic 官方建议：CLAUDE.md **200 行以内**，使用 `IMPORTANT`/`YOU MUST` 强调
+- 详细规则通过 `@~/.claude/rules/文件.md` import 管理
 
-### Hooks 强制规则执行
+### 通过 Hooks 强制执行规则
 
-**之前：** CLAUDE.md 所有规则都是"建议"级别（80%遵守率）
+**之前：** CLAUDE.md 所有规则都是"请求"级别（80% 遵守率）
 
-**之后：** 必须执行的规则通过 hooks 实现 100% 强制
+**之后：** 必须执行的规则通过 hooks 100% 强制
 
 | Hook | 事件 | 作用 |
-|------|--------|------|
-| `session-init.sh` | SessionStart | 会话启动协议强制注入 |
-| `stop-verify.sh` | Stop | 代码变更时测试通过前阻止退出 |
-| `post-edit-lint.sh` | PostToolUse | Write/Edit 后自动执行 lint |
+|------|------|------|
+| `session-init.sh` | SessionStart | 强制注入会话启动协议 |
+| `stop-verify.sh` | Stop | 阻止测试通过前退出 |
+| `post-edit-lint.sh` | PostToolUse | Write/Edit 后自动运行 lint |
 
-> Anthropic 官方原则："CLAUDE.md 是顾问式的，hooks 是决定论的。必须执行的内容放在 hooks 中。"
+> Anthropic 官方原则："CLAUDE.md 是顾问性质，hooks 是确定性。必须执行的使用 hooks。"
 
 ---
 
-## 代理配置
+## Agent 配置
 
-| 代理 | 角色 | 工具 | 特点 |
+| Agent | 角色 | 工具 | 特点 |
 |---------|------|------|------|
-| **auto-dev** | 代码实现、重构、bug修复 | Read, Write, Edit, Bash, Glob, Grep | 内置 TDD + Reflexion，最多50轮 |
-| **code-reviewer** | 代码审查、安全/质量检查 | Read, Glob, Grep（只读） | 无代码修改权限 |
-| **installer** | 包安装、MCP注册、环境配置 | Read, Write, Bash, Glob, Grep | 安装后自动验证 |
-| **researcher** | 技术调研、架构分析 | Read, Glob, Grep, WebSearch, WebFetch | 可外部调研 |
-| **evaluator** | 代理输出评估、反思反馈 | Read, Glob, Grep（只读） | Reflexion 评估者 |
+| **auto-dev** | 代码实现、重构、bug 修复 | Read, Write, Edit, Bash, Glob, Grep | 内置 TDD + 自省，最多 50 轮 |
+| **code-reviewer** | 代码 review、安全/质量检查 | Read, Glob, Grep（只读） | 无代码修改权限 |
+| **installer** | 包安装、MCP 注册、环境设置 | Read, Write, Bash, Glob, Grep | 安装后自动验证 |
+| **researcher** | 技术调研、架构分析 | Read, Glob, Grep, WebSearch, WebFetch | 可进行外部调研 |
+| **evaluator** | Agent 输出评估、自省反馈 | Read, Glob, Grep（只读） | 自省评估者 |
 
 ---
 
 ## 核心机制
 
-### 1. Reflexion 模式（自我改进循环）
+### 1. 自省模式（Verbal Reinforcement Learning）
 
-通过提示词实现类似强化学习的自改进。
+通过提示基础实现类似强化学习的自我改进。
 
 ```
-[执行动作] → [结果评估] → [失败时反思] → [记忆存储] → [下次尝试应用]
+[执行行为] → [评估结果] → [失败时反思] → [保存记忆] → [下次尝试时应用]
      ↑__________________________________________________|
 ```
 
-- 失败时：根本原因分析 → 记录到`reflexion-log.md` → 调整策略后重试
-- 成功时：非平凡模式则记录到 feedback 内存
-- evaluator 代理进行多维评估（正确性/测试/代码/副作用/效率）
+- 失败时：分析根本原因 → 记录到 `reflexion-log.md` → 改变策略后重试
+- 成功时：如果模式不显而易见，记录到 feedback 记忆
+- evaluator agent 执行多维评估（准确性/测试/代码/副作用/效率）
 
 ### 2. 背压原则
 
-> "成功是沉默的，失败才详细"
+> "成功保持沉默，失败才详细"
 
-- 成功时：仅返回变更摘要（最多5行）
-- 失败时才返回详细错误日志+尝试方法+预估原因
-- 子代理 = 上下文防火墙：独立处理，只返回压缩摘要
+- 成功时：变更文件列表 + 一行摘要（最多 5 行）
+- 失败时：详细返回错误内容 + 反思分析 + 下一步策略
+- 子代理 = 上下文防火墙：在独立上下文中处理，仅返回压缩摘要
 
 ### 3. 多路径探索
 
-对复杂问题采用多种方法而非单一路径。
+在复杂问题上尝试多种方法而非单一路径。
 
-- **触发条件**：连续2次同类失败 / 需要架构决策
-- **方法**：在隔离 worktree 环境中并行执行2-3种方法
-- **选择**：evaluator 评估 → 采纳最优路径，其余废弃
+- **触发条件**：同一类型连续失败 2 次 / 需要架构决策
+- **方法**：在 worktree 隔离环境中并行执行 2-3 种方法
+- **选择**：evaluator 评估 → 采纳最优路径，其余丢弃
 
 ### 4. TDD 必需流程
 
 所有代码变更必须遵循此顺序：
 
 ```
-编写失败测试 → 确认失败 → 提交失败测试 → 代码实现 → 测试通过 → 提交实现
+编写失败测试 → 确认失败 → 提交失败测试 → 实现代码 → 测试通过 → 提交实现
 ```
 
 ### 5. 会话启动协议
 
-每个会话开始时`SessionStart` hook 强制注入：
+每次会话开始时 `SessionStart` hook 强制注入：
 
 ```
-环境检查 → git历史 → 内存加载 → 进度状态掌握 → 基线测试
+环境确认 → git 历史 → 加载记忆 → 了解进展状态 → 基准测试
 ```
 
 ---
@@ -135,40 +137,40 @@
 
 ```
 claude-harness/
-├── CLAUDE.md              # 全局适配核心原则 (~68行)
-├── settings.json          # hooks（强制执行）+ 权限设置
+├── CLAUDE.md              # 全局 Harness 核心原则（约 68 行）
+├── settings.json          # hooks（强制执行）+ permissions
 ├── agents/
-│   ├── auto-dev.md        # 全栈开发代理（内置Reflexion）
-│   ├── code-reviewer.md   # 只读代码审查代理
-│   ├── evaluator.md       # Reflexion 评估代理
-│   ├── installer.md       # 环境配置/包安装代理
-│   └── researcher.md      # 技术调研/分析代理
+│   ├── auto-dev.md        # 全栈开发 Agent（内置自省）
+│   ├── code-reviewer.md   # 只读代码 review Agent
+│   ├── evaluator.md       # 自省评估 Agent
+│   ├── installer.md       # 环境设置/包安装 Agent
+│   └── researcher.md      # 技术调研/分析 Agent
 ├── rules/
-│   ├── tdd-process.md     # TDD 4阶段详细规则
+│   ├── tdd-process.md     # TDD 四阶段详细规则
 │   ├── commit-rules.md    # 提交消息规则
 │   ├── agent-orchestration.md  # 并行工作/多路径规则
-│   └── code-quality.md    # 代码质量/包/MCP规则
+│   └── code-quality.md    # 代码质量/包/MCP 规则
 ├── hooks/
-│   ├── session-init.sh    # 会话启动协议强制
-│   ├── stop-verify.sh     # 测试通过前阻止退出
-│   └── post-edit-lint.sh  # 文件修改后自动lint
+│   ├── session-init.sh    # 强制会话启动协议
+│   ├── stop-verify.sh     # 阻止测试通过前退出
+│   └── post-edit-lint.sh  # 文件修改后自动 lint
 └── README.md
 ```
 
 ### CLAUDE.md vs rules vs hooks 决策标准
 
-| 条件 | 使用位置 |
-|------|----------|
-| 每次都必须无条件执行 | **hooks/** |
+| 条件 | 使用 |
+|------|------|
+| 每次无例外必须执行 | **hooks/** |
 | 所有会话适用的核心原则 | **CLAUDE.md** |
-| 主题性详细规则 | **rules/** |
-| 隔离的特殊化任务 | **agents/** |
+| 按主题的详细规则 | **rules/** |
+| 隔离的专门工作 | **agents/** |
 
 ---
 
 ## 安装
 
-将文件放置到 `~/.claude/` 目录：
+将文件放置在 `~/.claude/` 目录：
 
 ```bash
 # 克隆
@@ -181,22 +183,22 @@ cp -r claude-harness/agents/ ~/.claude/agents/
 cp -r claude-harness/rules/ ~/.claude/rules/
 cp -r claude-harness/hooks/ ~/.claude/hooks/
 
-# 授权hooks可执行
+# 赋予 hooks 执行权限
 chmod +x ~/.claude/hooks/*.sh
 ```
 
-> **注意：** `settings.json` 中如有项目特定设置（MCP服务器、插件等）请合并，覆盖会丢失原有设置。
+> **注意：** 如果 `settings.json` 中有项目特定配置（MCP 服务器、插件等），请合并。覆盖会导致现有配置丢失。
 
 ---
 
-## 令牌使用量
+## Token 使用量
 
-整个适配设置的静态令牌成本：
+完整 Harness 配置的静态 Token 成本：
 
-| 组件 | 令牌数 |
+| 组成部分 | Token |
 |----------|------|
-| CLAUDE.md (核心) | ~1,200 |
-| rules/ (4个文件) | ~2,000 |
+| CLAUDE.md（核心） | ~1,200 |
+| rules/（4 个文件） | ~2,000 |
 | auto-dev | ~2,000 |
 | evaluator | ~1,100 |
 | code-reviewer | ~630 |
@@ -204,7 +206,7 @@ chmod +x ~/.claude/hooks/*.sh
 | researcher | ~680 |
 | **总计** | **~8,360** |
 
-Claude Code 1M 上下文的**0.8%**。虽然v2精简了CLAUDE.md，但rules文件通过@import加载，总令牌数相同。通过Reflexion减少重试和背压消除不必要输出来节省实际运行令牌。
+仅占用 Claude Code 1M 上下文的 **0.8%**。v2 中精简了 CLAUDE.md，但 rules 文件通过 @import 加载，总 Token 不变。自省机制减少重试次数，背压原则减少不必要的输出，实际运行时 Token 反而节省。
 
 ---
 
